@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derogatory Content Detector</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Derogatory Content Detector</h1>
+    <p class="sub">Runs entirely in your browser. Nothing you type or upload is sent to a server.</p>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="type" role="tab">1 · Type &amp; mask</button>
+      <button class="tab" data-tab="video" role="tab">2 · Video actions &amp; text</button>
+      <button class="tab" data-tab="train" role="tab">3 · Train models</button>
+      <button class="tab" data-tab="words" role="tab">4 · Word list</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 1. TYPE & MASK -->
+  <section id="tab-type" class="panel active">
+    <p class="lead">Type in the box. As soon as you have typed about half of a word from the word list, that word is hidden behind <code>*</code>. The sentence is also checked by the trained <b>text model</b>.</p>
+    <textarea id="typebox" rows="6" placeholder="Start typing here… (try “you are an idi”)" spellcheck="false" autocomplete="off"></textarea>
+    <div class="row">
+      <div id="typeVerdict" class="verdict neutral">Type something to see the check.</div>
+      <div class="spacer"></div>
+      <button id="typeCopy" class="btn">Copy masked text</button>
+      <button id="typeClear" class="btn ghost">Clear</button>
+    </div>
+    <details class="opts">
+      <summary>Masking options</summary>
+      <label>Mask once this fraction of a word is typed:
+        <input id="optFraction" type="range" min="0.3" max="1" step="0.05" value="0.5"> <b id="optFractionVal">50%</b></label>
+      <label><input id="optKeep" type="checkbox"> Keep half-typed words masked after I move on to the next word</label>
+      <p class="hint">Words need at least 3 typed letters. Leet-speak (<code>1d10t</code>) and stretched letters (<code>stuuupid</code>) are also caught.</p>
+    </details>
+  </section>
+
+  <!-- 2. VIDEO -->
+  <section id="tab-video" class="panel">
+    <p class="lead">Pick a video. It plays with <b>derogatory actions masked</b> (good actions stay visible), the <b>text of what is said is shown</b> with derogatory words masked, and those words are muted.</p>
+    <div class="card">
+      <div class="row wrapx">
+        <input id="vidFile" type="file" accept="video/*,audio/*">
+        <select id="asrModel"></select>
+        <button id="vidGo" class="btn primary" disabled>Analyse video</button>
+      </div>
+      <div id="vidStatus" class="status" hidden></div>
+      <div class="bar" id="vidBarWrap" hidden><i id="vidBar"></i></div>
+    </div>
+
+    <div id="vidResult" hidden>
+      <div id="vidSummary" class="verdict neutral"></div>
+
+      <div class="card">
+        <h3>Video — derogatory actions masked, good actions shown</h3>
+        <div class="vwrap"><video id="vidPlayer" class="big" controls playsinline></video><div id="actMask" class="actmask" hidden>Derogatory action masked</div></div>
+        <div id="liveCap" class="livecap" aria-live="polite"></div>
+        <label class="hint"><input id="maskOn" type="checkbox" checked> Mask derogatory actions in the player</label>
+      </div>
+
+      <div class="grid2">
+        <div class="card"><h3>Actions found</h3><div id="actionOut" class="muted"></div><h4 class="tlh">Action timeline — every part of the video</h4><div id="timeline"></div><div id="maskInfo" class="muted" style="margin-top:8px"></div></div>
+        <div class="card">
+          <div class="row"><h3>Text (derogatory words masked)</h3><div class="spacer"></div>
+            <button id="dlTranscript" class="btn small">Download .txt</button></div>
+          <div id="maskedTranscript" class="transcript"></div>
+          <details><summary>Show original transcript</summary><div id="rawTranscript" class="transcript raw"></div></details>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Save a masked copy of the video</h3>
+        <div id="wordMaskInfo" class="muted"></div>
+        <label class="hint"><input id="wordMaskOn" type="checkbox" checked> Blur the video for 2 seconds and mute the spoken word wherever a word is masked</label>
+        <label class="hint"><input id="alsoAction" type="checkbox" checked> Also blur the flagged derogatory action (needs the action model trained in tab 3)</label>
+        <label class="hint"><input id="capOn" type="checkbox" checked> Add the text as captions in the video (masked words shown as ***)</label>
+        <div class="row wrapx"><button id="genMasked" class="btn primary" disabled>Generate masked video</button><button id="dlSrt" class="btn small" disabled>Download captions (.srt)</button><span id="genStatus" class="muted"></span></div>
+        <div class="bar" id="genBarWrap" hidden><i id="genBar"></i></div>
+        <div id="genOut"></div>
+        <details><summary>Prefer ffmpeg? Command for the same result (blur + mute + captions) as an .mp4</summary><div id="genCmd" class="muted"></div></details>
+      </div>
+
+      <div class="card"><h3>Speech model — segment by segment</h3><div id="segOut"></div></div>
+    </div>
+
+    <details class="card">
+      <summary>No internet / speech model won't load? Paste a transcript instead</summary>
+      <textarea id="pasteBox" rows="4" placeholder="Paste transcript text here…"></textarea>
+      <button id="pasteGo" class="btn">Mask this text</button>
+      <div id="pasteOut" class="transcript"></div>
+    </details>
+  </section>
+
+  <!-- 3. TRAIN -->
+  <section id="tab-train" class="panel">
+    <p class="lead">Each model is trained here, in the browser, from a small starter set. When you have collected your own data, import it (CSV or clips) and press <b>Train</b> again — the old model is replaced.</p>
+    <div id="trainCards"></div>
+  </section>
+
+  <!-- 4. WORD LIST -->
+  <section id="tab-words" class="panel">
+    <p class="lead">Words to mask, one per line. The starter list is small and generic — add the terms you need. Matching is by whole word (plus simple endings like <code>-s</code>, <code>-ing</code>), so “class” is never hit by a shorter word.</p>
+    <textarea id="wordBox" rows="14" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="wordSave" class="btn primary">Save word list</button>
+      <button id="wordReset" class="btn ghost">Reset to starter list</button>
+      <span id="wordMsg" class="muted"></span>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">Small models trained on small data make mistakes — use this as an assistant for review, not as the final judge.</footer>
+
+<script src="js/classifier.js"></script>
+<script src="js/lexicon.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/video.js"></script>
+<script src="js/asr.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
